@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>Лабораторная работа №3 — Вариант 1</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 450px; margin: 40px auto; }
+    input, button { padding: 8px; margin: 6px 0; width: 100%; box-sizing: border-box; }
+    #output { margin-top: 15px; padding: 12px; background: #f4f4f4; border-radius: 5px; }
+  </style>
+</head>
+<body>
+  <h2>Расчёт суммы и произведения [L..U]</h2>
+  <input type="text" id="inputL" placeholder="Нижняя граница L (например, 1)">
+  <input type="text" id="inputU" placeholder="Верхняя граница U (например, 5)">
+  <button onclick="sendRange()">Вычислить</button>
+  <div id="output">Результат появится здесь...</div>
+
+  <script>
+    async function sendRange() {
+      const L = document.getElementById('inputL').value;
+      const U = document.getElementById('inputU').value;
+      const out = document.getElementById('output');
+
+      const response = await fetch('/api/range-calc', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ L, U })
+      });
+
+      const data = await response.json();
+      if (response.ok) {
+        out.innerHTML = `<b>Сумма:</b> ${data.sum}<br><b>Произведение:</b> ${data.product}`;
+      } else {
+        out.innerHTML = `<span style="color:red;"><b>Ошибка (${response.status}):</b> ${data.error}</span>`;
+      }
+    }
+  </script>
+</body>
+</html>
