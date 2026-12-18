@@ -1,0 +1,4 @@
+CREATE DATABASE techshop;
+\c techshop;
+CREATE SCHEMA IF NOT EXISTS shop;
+CREATE EXTENSION IF NOT EXISTS "pgcrypto";
