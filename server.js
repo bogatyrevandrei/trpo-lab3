@@ -1,5 +1,6 @@
 const express = require('express');
 const path = require('path');
+const fs = require('fs');
 const { Pool } = require('pg');
 const bcrypt = require('bcryptjs');
 const swaggerUi = require('swagger-ui-express');
@@ -9,7 +10,7 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 
 const pool = process.env.DATABASE_URL
-  ? new Pool({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false } })
+  ? new Pool({ connectionString: process.env.DATABASE_URL })
   : new Pool({
       host: 'localhost',
       port: 5432,
@@ -69,6 +70,7 @@ function requireRole(roles = []) {
 
 // Swagger UI (/api-docs)
 const swaggerDoc = YAML.load(path.join(__dirname, 'openapi.yaml'));
+swaggerDoc.servers = [{ url: '/' }];
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerDoc));
 
 // Маршрут из 3-й лабы
@@ -241,7 +243,19 @@ app.get('/api/v1/operators', requireRole(['ADMIN']), async (_req, res) => {
   return res.json({ data: rows.map((o) => ({ id: o.id, email: o.email, fullName: o.full_name, isBlocked: o.is_blocked })) });
 });
 
-app.listen(PORT, () => {
-  console.log(`TechShop API запущен: http://localhost:${PORT}`);
-  console.log(`Swagger UI: http://localhost:${PORT}/api-docs`);
-});
+async function startServer() {
+  try {
+    const tablesSql = fs.readFileSync(path.join(__dirname, 'sql', '02_tables.sql'), 'utf8');
+    const seedSql = fs.readFileSync(path.join(__dirname, 'sql', '03_seed.sql'), 'utf8');
+    await pool.query(tablesSql);
+    await pool.query(seedSql);
+    console.log('База данных PostgreSQL инициализирована');
+  } catch (err) {
+    console.error('Ошибка инициализации БД:', err.message);
+  }
+  app.listen(PORT, () => {
+    console.log(`TechShop API запущен на порту ${PORT}`);
+  });
+}
+
+startServer();
