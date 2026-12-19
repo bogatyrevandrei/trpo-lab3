@@ -2,39 +2,131 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
-  <title>Лабораторная работа №3 — Вариант 1</title>
+  <title>TechShop — Интернет-магазин техники (ЛР №4–5)</title>
   <style>
-    body { font-family: Arial, sans-serif; max-width: 450px; margin: 40px auto; }
-    input, button { padding: 8px; margin: 6px 0; width: 100%; box-sizing: border-box; }
-    #output { margin-top: 15px; padding: 12px; background: #f4f4f4; border-radius: 5px; }
+    body { font-family: Arial, sans-serif; max-width: 850px; margin: 20px auto; padding: 0 15px; background: #f7f9fc; }
+    .header { display: flex; justify-content: space-between; align-items: center; background: #1e293b; color: #fff; padding: 15px 20px; border-radius: 8px; }
+    .header a { background: #10b981; color: #fff; padding: 8px 14px; text-decoration: none; border-radius: 5px; font-weight: bold; }
+    .card { background: #fff; padding: 16px; margin-top: 15px; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,0.1); }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+    input, button { width: 100%; padding: 8px; margin: 5px 0; box-sizing: border-box; }
+    button { background: #2563eb; color: #fff; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; }
+    button.sec { background: #475569; }
+    .status { padding: 10px; background: #e2e8f0; border-radius: 5px; margin-top: 10px; font-size: 14px; }
+    .cat-item { border-bottom: 1px solid #e2e8f0; padding: 8px 0; display: flex; justify-content: space-between; }
   </style>
 </head>
 <body>
-  <h2>Расчёт суммы и произведения [L..U]</h2>
-  <input type="text" id="inputL">
-  <input type="text" id="inputU">
-  <button onclick="sendRange()">Вычислить</button>
-  <div id="output">Результат появится здесь...</div>
+  <div class="header">
+    <div>
+      <h2 style="margin:0;">TechShop — Серверное ПО (ЛР №4–5)</h2>
+      <small>Интернет-магазин цифровой и бытовой техники</small>
+    </div>
+    <a href="/api-docs" target="_blank">Открыть Swagger API (/api-docs)</a>
+  </div>
+
+  <div class="card">
+    <b>Текущий пользователь:</b> <span id="userInfo">Гость (не авторизован)</span>
+    <button class="sec" style="width:auto; margin-left:15px;" onclick="logout()">Выйти</button>
+    <div id="msg" class="status">Готов к работе. Для проверки можно войти как admin@techshop.example / Admin12345!</div>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h3>1. Регистрация и подтверждение Email</h3>
+      <input id="regName" placeholder="ФИО (например, Петров Петр)">
+      <input id="regEmail" placeholder="Email">
+      <input id="regPass" type="password" placeholder="Пароль (от 8 символов)">
+      <button onclick="register()">Зарегистрироваться</button>
+      <button class="sec" onclick="confirmEmail()">Подтвердить указанный Email</button>
+    </div>
+
+    <div class="card">
+      <h3>2. Авторизация пользователя</h3>
+      <input id="logEmail" value="admin@techshop.example" placeholder="Email">
+      <input id="logPass" type="password" value="Admin12345!" placeholder="Пароль">
+      <button onclick="login()">Войти в систему</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <h3 style="margin:0;">3. Каталог категорий (из PostgreSQL)</h3>
+      <button style="width:auto;" onclick="loadCategories()">Обновить список</button>
+    </div>
+    <div id="categoriesList" style="margin-top:10px;">Загрузка...</div>
+  </div>
 
   <script>
-    async function sendRange() {
-      const L = document.getElementById('inputL').value;
-      const U = document.getElementById('inputU').value;
-      const out = document.getElementById('output');
+    let currentUserId = '';
 
-      const response = await fetch('/api/range-calc', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ L, U })
-      });
-
-      const data = await response.json();
-      if (response.ok) {
-        out.innerHTML = `<b>Сумма:</b> ${data.sum}<br><b>Произведение:</b> ${data.product}`;
-      } else {
-        out.innerHTML = `<span style="color:red;"><b>Ошибка (${response.status}):</b> ${data.error}</span>`;
-      }
+    function showMsg(text, isErr = false) {
+      const el = document.getElementById('msg');
+      el.style.color = isErr ? '#b91c1c' : '#065f46';
+      el.textContent = text;
     }
+
+    async function register() {
+      const fullName = document.getElementById('regName').value;
+      const email = document.getElementById('regEmail').value;
+      const password = document.getElementById('regPass').value;
+      const r = await fetch('/api/v1/auth/register', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ fullName, email, password })
+      });
+      const d = await r.json();
+      if (r.ok) {
+        document.getElementById('logEmail').value = email;
+        document.getElementById('logPass').value = password;
+        showMsg('Зарегистрирован! Теперь нажмите «Подтвердить указанный Email».');
+      } else showMsg('Ошибка: ' + (d.error?.message || r.status), true);
+    }
+
+    async function confirmEmail() {
+      const email = document.getElementById('regEmail').value;
+      const r = await fetch('/api/v1/auth/confirm-email', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email })
+      });
+      const d = await r.json();
+      if (r.ok) showMsg('Email подтверждён! Теперь можно выполнить вход справа.');
+      else showMsg('Ошибка: ' + (d.error?.message || r.status), true);
+    }
+
+    async function login() {
+      const email = document.getElementById('logEmail').value;
+      const password = document.getElementById('logPass').value;
+      const r = await fetch('/api/v1/auth/login', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password })
+      });
+      const d = await r.json();
+      if (r.ok) {
+        currentUserId = d.data.id;
+        document.getElementById('userInfo').textContent = `${d.data.fullName} (${d.data.role}) | X-User-Id: ${d.data.id}`;
+        showMsg('Успешный вход в систему!');
+      } else showMsg('Ошибка входа: ' + (d.error?.message || r.status), true);
+    }
+
+    async function logout() {
+      if (!currentUserId) return;
+      await fetch('/api/v1/auth/logout', { method: 'POST', headers: { 'X-User-Id': currentUserId } });
+      currentUserId = '';
+      document.getElementById('userInfo').textContent = 'Гость (не авторизован)';
+      showMsg('Вы вышли из учётной записи.');
+    }
+
+    async function loadCategories() {
+      const r = await fetch('/api/v1/categories');
+      const d = await r.json();
+      const box = document.getElementById('categoriesList');
+      if (!r.ok) { box.textContent = 'Ошибка загрузки'; return; }
+      box.innerHTML = d.data.map(c =>
+        `<div class="cat-item"><span><b>${c.name}</b></span><span>Стоимость в наличии: <b>${c.totalCategoryValue} BYN</b></span></div>`
+      ).join('');
+    }
+
+    loadCategories();
   </script>
 </body>
 </html>
